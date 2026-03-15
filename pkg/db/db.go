@@ -22,7 +22,6 @@ CREATE INDEX idx_scheduler_date ON scheduler(date);
 `
 
 func Init(dbFile string) error {
-
 	_, err := os.Stat(dbFile)
 
 	install := false
@@ -42,5 +41,12 @@ func Init(dbFile string) error {
 		}
 	}
 
+	return nil
+}
+
+func Close() error {
+	if DB != nil {
+		return DB.Close()
+	}
 	return nil
 }

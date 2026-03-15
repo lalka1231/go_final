@@ -19,8 +19,9 @@ type IdResp struct {
 	ID string `json:"id"`
 }
 
-func writeJSON(w http.ResponseWriter, v any) {
+func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json; charset=UTF-8")
+	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
 }
 
@@ -35,7 +36,7 @@ func taskHandler(w http.ResponseWriter, r *http.Request) {
 	case http.MethodDelete:
 		deleteTaskHandler(w, r)
 	default:
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		writeJSON(w, http.StatusMethodNotAllowed, ErrorResp{Error: "method not allowed"})
 	}
 }
 
@@ -44,22 +45,22 @@ func addTaskHandler(w http.ResponseWriter, r *http.Request) {
 
 	err := json.NewDecoder(r.Body).Decode(&task)
 	if err != nil {
-		writeJSON(w, ErrorResp{Error: err.Error()})
+		writeJSON(w, http.StatusBadRequest, ErrorResp{Error: err.Error()})
 		return
 	}
 
 	if err := checkTask(&task); err != nil {
-		writeJSON(w, ErrorResp{Error: err.Error()})
+		writeJSON(w, http.StatusBadRequest, ErrorResp{Error: err.Error()})
 		return
 	}
 
 	id, err := db.AddTask(&task)
 	if err != nil {
-		writeJSON(w, ErrorResp{Error: err.Error()})
+		writeJSON(w, http.StatusInternalServerError, ErrorResp{Error: err.Error()})
 		return
 	}
 
-	writeJSON(w, IdResp{
+	writeJSON(w, http.StatusOK, IdResp{
 		ID: strconv.FormatInt(id, 10),
 	})
 }
@@ -67,17 +68,17 @@ func addTaskHandler(w http.ResponseWriter, r *http.Request) {
 func getTaskHandler(w http.ResponseWriter, r *http.Request) {
 	id := r.FormValue("id")
 	if id == "" {
-		writeJSON(w, ErrorResp{Error: "id is empty"})
+		writeJSON(w, http.StatusBadRequest, ErrorResp{Error: "id is empty"})
 		return
 	}
 
 	task, err := db.GetTask(id)
 	if err != nil {
-		writeJSON(w, ErrorResp{Error: "task not found"})
+		writeJSON(w, http.StatusNotFound, ErrorResp{Error: "task not found"})
 		return
 	}
 
-	writeJSON(w, task)
+	writeJSON(w, http.StatusOK, task)
 }
 
 func editTaskHandler(w http.ResponseWriter, r *http.Request) {
@@ -85,51 +86,51 @@ func editTaskHandler(w http.ResponseWriter, r *http.Request) {
 
 	err := json.NewDecoder(r.Body).Decode(&task)
 	if err != nil {
-		writeJSON(w, ErrorResp{Error: err.Error()})
+		writeJSON(w, http.StatusBadRequest, ErrorResp{Error: err.Error()})
 		return
 	}
 
 	if task.ID == "" {
-		writeJSON(w, ErrorResp{Error: "id is empty"})
+		writeJSON(w, http.StatusBadRequest, ErrorResp{Error: "id is empty"})
 		return
 	}
 
 	if err := checkTask(&task); err != nil {
-		writeJSON(w, ErrorResp{Error: err.Error()})
+		writeJSON(w, http.StatusBadRequest, ErrorResp{Error: err.Error()})
 		return
 	}
 
 	err = db.UpdateTask(&task)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			writeJSON(w, ErrorResp{Error: "task not found"})
+			writeJSON(w, http.StatusNotFound, ErrorResp{Error: "task not found"})
 			return
 		}
-		writeJSON(w, ErrorResp{Error: err.Error()})
+		writeJSON(w, http.StatusInternalServerError, ErrorResp{Error: err.Error()})
 		return
 	}
 
-	writeJSON(w, map[string]string{})
+	writeJSON(w, http.StatusOK, map[string]string{})
 }
 
 func deleteTaskHandler(w http.ResponseWriter, r *http.Request) {
 	id := r.FormValue("id")
 	if id == "" {
-		writeJSON(w, ErrorResp{Error: "id is empty"})
+		writeJSON(w, http.StatusBadRequest, ErrorResp{Error: "id is empty"})
 		return
 	}
 
 	err := db.DeleteTask(id)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			writeJSON(w, ErrorResp{Error: "task not found"})
+			writeJSON(w, http.StatusNotFound, ErrorResp{Error: "task not found"})
 			return
 		}
-		writeJSON(w, ErrorResp{Error: err.Error()})
+		writeJSON(w, http.StatusInternalServerError, ErrorResp{Error: err.Error()})
 		return
 	}
 
-	writeJSON(w, map[string]string{})
+	writeJSON(w, http.StatusOK, map[string]string{})
 }
 
 func checkTask(task *db.Task) error {

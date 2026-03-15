@@ -11,19 +11,19 @@ import (
 
 func doneTaskHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		writeJSON(w, http.StatusMethodNotAllowed, ErrorResp{Error: "method not allowed"})
 		return
 	}
 
 	id := r.FormValue("id")
 	if id == "" {
-		writeJSON(w, ErrorResp{Error: "id is empty"})
+		writeJSON(w, http.StatusBadRequest, ErrorResp{Error: "id is empty"})
 		return
 	}
 
 	task, err := db.GetTask(id)
 	if err != nil {
-		writeJSON(w, ErrorResp{Error: "task not found"})
+		writeJSON(w, http.StatusNotFound, ErrorResp{Error: "task not found"})
 		return
 	}
 
@@ -31,32 +31,32 @@ func doneTaskHandler(w http.ResponseWriter, r *http.Request) {
 		err = db.DeleteTask(id)
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
-				writeJSON(w, ErrorResp{Error: "task not found"})
+				writeJSON(w, http.StatusNotFound, ErrorResp{Error: "task not found"})
 				return
 			}
-			writeJSON(w, ErrorResp{Error: err.Error()})
+			writeJSON(w, http.StatusInternalServerError, ErrorResp{Error: err.Error()})
 			return
 		}
 
-		writeJSON(w, map[string]string{})
+		writeJSON(w, http.StatusOK, map[string]string{})
 		return
 	}
 
 	next, err := NextDate(normalizeDate(time.Now()), task.Date, task.Repeat)
 	if err != nil {
-		writeJSON(w, ErrorResp{Error: err.Error()})
+		writeJSON(w, http.StatusBadRequest, ErrorResp{Error: err.Error()})
 		return
 	}
 
 	err = db.UpdateDate(next, id)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			writeJSON(w, ErrorResp{Error: "task not found"})
+			writeJSON(w, http.StatusNotFound, ErrorResp{Error: "task not found"})
 			return
 		}
-		writeJSON(w, ErrorResp{Error: err.Error()})
+		writeJSON(w, http.StatusInternalServerError, ErrorResp{Error: err.Error()})
 		return
 	}
 
-	writeJSON(w, map[string]string{})
+	writeJSON(w, http.StatusOK, map[string]string{})
 }
